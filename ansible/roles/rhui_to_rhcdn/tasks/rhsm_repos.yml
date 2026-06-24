@@ -1,0 +1,130 @@
+---
+- name: Initialize repository list for auto profile
+  ansible.builtin.set_fact:
+    target_repos: []
+  when: repo_profile == 'auto'
+
+- name: Use custom repository list
+  ansible.builtin.set_fact:
+    target_repos: "{{ custom_repos }}"
+  when: repo_profile == 'custom'
+
+- name: Compute base repository profile
+  ansible.builtin.set_fact:
+    target_repos: "{{ _repos }}"
+  when: repo_profile == 'base'
+  vars:
+    _major: "{{ ansible_distribution_major_version | int }}"
+    _arch: "{{ ansible_architecture }}"
+    _repos: >-
+      {{
+        [
+          'rhel-7-server-rpms',
+          'rhel-7-server-extras-rpms',
+          'rhel-7-server-optional-rpms'
+        ] if _major <= 7 else [
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-baseos-rpms',
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-appstream-rpms'
+        ]
+      }}
+
+- name: Compute EUS repository profile
+  ansible.builtin.set_fact:
+    target_repos: "{{ _repos }}"
+  when: repo_profile == 'eus'
+  vars:
+    _major: "{{ ansible_distribution_major_version | int }}"
+    _arch: "{{ ansible_architecture }}"
+    _repos: >-
+      {{
+        [
+          'rhel-7-server-rpms',
+          'rhel-7-server-extras-rpms',
+          'rhel-7-server-optional-rpms'
+        ] if _major <= 7 else (
+          [
+            'rhel-8-for-' ~ _arch ~ '-baseos-eus-rpms',
+            'rhel-8-for-' ~ _arch ~ '-appstream-eus-rpms'
+          ] if _major == 8 else [
+            'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-baseos-e4s-rpms',
+            'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-appstream-e4s-rpms'
+          ]
+        )
+      }}
+
+- name: Compute SAP Applications repository profile
+  ansible.builtin.set_fact:
+    target_repos: "{{ _repos }}"
+  when: repo_profile == 'sap-apps'
+  vars:
+    _major: "{{ ansible_distribution_major_version | int }}"
+    _arch: "{{ ansible_architecture }}"
+    _repos: >-
+      {{
+        [
+          'rhel-7-for-' ~ _arch ~ '-sap-netweaver-rpms',
+          'rhel-7-server-rpms',
+          'rhel-7-server-extras-rpms'
+        ] if _major <= 7 else [
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-baseos-rpms',
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-appstream-rpms',
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-sap-netweaver-rpms'
+        ]
+      }}
+
+- name: Compute SAP HA repository profile
+  ansible.builtin.set_fact:
+    target_repos: "{{ _repos }}"
+  when: repo_profile == 'sap-ha'
+  vars:
+    _major: "{{ ansible_distribution_major_version | int }}"
+    _arch: "{{ ansible_architecture }}"
+    _repos: >-
+      {{
+        [
+          'rhel-7-server-rpms',
+          'rhel-7-server-extras-rpms',
+          'rhel-7-ha-for-' ~ _arch ~ '-rpms'
+        ] if _major <= 7 else [
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-baseos-rpms',
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-appstream-rpms',
+          'rhel-' ~ _major ~ '-for-' ~ _arch ~ '-highavailability-rpms'
+        ]
+      }}
+
+- name: Compute SAP Solutions repository profile
+  ansible.builtin.set_fact:
+    target_repos: "{{ _repos }}"
+  when: repo_profile == 'sap-solutions'
+  vars:
+    _major: "{{ ansible_distribution_major_version | int }}"
+    _arch: "{{ ansible_architecture }}"
+    _repos:
+      - "rhel-{{ _major }}-for-{{ _arch }}-baseos-e4s-rpms"
+      - "rhel-{{ _major }}-for-{{ _arch }}-appstream-e4s-rpms"
+      - "rhel-{{ _major }}-for-{{ _arch }}-highavailability-e4s-rpms"
+      - "rhel-{{ _major }}-for-{{ _arch }}-sap-solutions-e4s-rpms"
+      - "rhel-{{ _major }}-for-{{ _arch }}-sap-netweaver-e4s-rpms"
+
+- name: Refresh RHSM metadata for auto profile
+  ansible.builtin.command: subscription-manager refresh
+  when: repo_profile == 'auto'
+  changed_when: true
+
+- name: Build subscription-manager repos command
+  ansible.builtin.set_fact:
+    repos_command: >-
+      subscription-manager repos
+      {{ "--disable='*'" if disable_other_repos else '' }}
+      {% for repo in target_repos %} --enable={{ repo }}{% endfor %}
+  when: target_repos | length > 0
+
+- name: Enable RHCDN repositories for selected profile
+  ansible.builtin.command: "{{ repos_command }}"
+  when: target_repos | length > 0
+  changed_when: true
+
+- name: Refresh RHSM metadata after repository changes
+  ansible.builtin.command: subscription-manager refresh
+  when: target_repos | length > 0
+  changed_when: true

@@ -1,0 +1,76 @@
+---
+- name: Check RHSM registration status
+  ansible.builtin.command: subscription-manager status
+  register: rhsm_status
+  changed_when: false
+  failed_when: false
+
+- name: Register system with activation key
+  community.general.redhat_subscription:
+    state: present
+    org_id: "{{ org_id }}"
+    activationkey: "{{ activation_key }}"
+    force_register: true
+  when:
+    - registration_method == 'activation_key'
+    - rhsm_status.rc != 0
+  no_log: true
+
+- name: Register system with username and password
+  community.general.redhat_subscription:
+    state: present
+    username: "{{ username }}"
+    password: "{{ password }}"
+    auto_attach: true
+    force_register: true
+  when:
+    - registration_method == 'username_password'
+    - rhsm_status.rc != 0
+  no_log: true
+
+- name: Register system with rhc connect using activation key
+  ansible.builtin.command: >-
+    rhc connect
+    --organization-id {{ org_id }}
+    --activation-key {{ activation_key }}
+  when:
+    - registration_method == 'rhc'
+    - rhsm_status.rc != 0
+    - org_id | length > 0
+    - activation_key | length > 0
+  no_log: true
+  changed_when: true
+
+- name: Register system with rhc connect using username and password
+  ansible.builtin.command: >-
+    rhc connect
+    --username {{ username }}
+    --password {{ password }}
+  when:
+    - registration_method == 'rhc'
+    - rhsm_status.rc != 0
+    - username | length > 0
+    - password | length > 0
+  no_log: true
+  changed_when: true
+
+- name: Attach specific subscription pool
+  community.general.redhat_subscription:
+    state: present
+    pool: "{{ subscription_pool }}"
+  when:
+    - registration_method != 'rhc'
+    - subscription_pool | length > 0
+
+- name: Auto-attach subscriptions
+  community.general.redhat_subscription:
+    state: present
+    auto_attach: true
+  when:
+    - registration_method == 'activation_key'
+    - subscription_pool | length == 0
+
+- name: Set subscription-manager release lock
+  community.general.rhsm_release:
+    release: "{{ release_lock }}"
+  when: release_lock | length > 0

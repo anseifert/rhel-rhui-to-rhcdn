@@ -1,0 +1,34 @@
+---
+- name: Configure AAP Controller objects for RHUI to RHCDN migration
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    rhui_migration_survey: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../survey/rhui-to-rhcdn-migration.json') | from_json }}"
+    rhui_migration_defaults: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../extra_vars/job_template_defaults.yml') | from_yaml }}"
+
+  vars_files:
+    - ../config/controller_config.yml
+
+  pre_tasks:
+    - name: Validate required AAP connection settings
+      ansible.builtin.assert:
+        that:
+          - controller_host is defined
+          - controller_username is defined
+          - controller_password is defined or controller_oauthtoken is defined
+        fail_msg: >
+          Set controller connection variables via inventory, extra vars, or environment.
+          Example: CONTROLLER_HOST, CONTROLLER_USERNAME, CONTROLLER_PASSWORD
+
+  roles:
+    - role: infra.aap_configuration.controller_organizations
+    - role: infra.aap_configuration.controller_execution_environments
+    - role: infra.aap_configuration.controller_credential_types
+    - role: infra.aap_configuration.controller_credentials
+    - role: infra.aap_configuration.controller_projects
+    - role: infra.aap_configuration.controller_inventories
+    - role: infra.aap_configuration.controller_inventory_sources
+    - role: infra.aap_configuration.controller_templates
+    - role: infra.aap_configuration.controller_workflow_job_templates

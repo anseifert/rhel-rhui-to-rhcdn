@@ -1,0 +1,34 @@
+---
+# Non-secret defaults for the RHUI to RHCDN migration role.
+# Copy group_vars/all/vault.yml.example to vault.yml and encrypt with ansible-vault.
+
+skip_rhui_removal: false
+clean_rhsm: true
+clean_package_cache: true
+
+# activation_key | username_password | rhc
+registration_method: activation_key
+
+# Required when registration_method is activation_key or rhc (with activation key)
+org_id: "12345678"
+# activation_key is defined in vault.yml
+
+# Optional: attach a specific pool instead of auto-attach
+# subscription_pool: ""
+
+# Optional: required for eus and sap-solutions profiles
+# release_lock: "9.4"
+
+# base | eus | sap-apps | sap-ha | sap-solutions | custom | auto
+repo_profile: base
+
+# Used when repo_profile is custom
+custom_repos: []
+# Example:
+# custom_repos:
+#   - rhel-9-for-x86_64-baseos-rpms
+#   - rhel-9-for-x86_64-appstream-rpms
+
+disable_other_repos: true
+enable_insights: false
+run_dnf_check: true

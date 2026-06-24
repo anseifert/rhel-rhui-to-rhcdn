@@ -1,0 +1,70 @@
+---
+- name: Validate execution environment
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == "RedHat"
+      - ansible_distribution == "RedHat"
+    fail_msg: This role only supports Red Hat Enterprise Linux.
+
+- name: Validate registration settings for activation key
+  ansible.builtin.assert:
+    that:
+      - org_id | length > 0
+      - activation_key | length > 0
+    fail_msg: activation_key registration requires org_id and activation_key.
+  when: registration_method == 'activation_key'
+
+- name: Validate registration settings for username and password
+  ansible.builtin.assert:
+    that:
+      - username | length > 0
+      - password | length > 0
+    fail_msg: username_password registration requires username and password.
+  when: registration_method == 'username_password'
+
+- name: Validate registration settings for rhc connect
+  ansible.builtin.assert:
+    that:
+      - (org_id | length > 0 and activation_key | length > 0)
+        or (username | length > 0 and password | length > 0)
+    fail_msg: rhc registration requires activation key credentials or username/password.
+  when: registration_method == 'rhc'
+
+- name: Validate rhc connect is supported on this major release
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution_major_version | int >= 8
+    fail_msg: registration_method=rhc requires RHEL 8 or later.
+  when: registration_method == 'rhc'
+
+- name: Validate release lock for selected repository profile
+  ansible.builtin.assert:
+    that:
+      - release_lock | length > 0
+    fail_msg: "repo_profile={{ repo_profile }} requires release_lock."
+  when: repo_profile in ['eus', 'sap-solutions']
+
+- name: Validate custom repository list
+  ansible.builtin.assert:
+    that:
+      - custom_repos | length > 0
+    fail_msg: repo_profile=custom requires custom_repos.
+  when: repo_profile == 'custom'
+
+- name: Ensure subscription-manager is installed
+  ansible.builtin.package:
+    name: subscription-manager
+    state: present
+
+- name: Install rhc client when required
+  ansible.builtin.package:
+    name: rhc
+    state: present
+  when: registration_method == 'rhc'
+
+- name: Display migration prerequisites reminder
+  ansible.builtin.debug:
+    msg:
+      - "Ensure each target VM is converted to RHEL_BYOS in Azure before migration."
+      - "Ensure Red Hat subscriptions are Cloud Access enabled for Azure."
+      - "Running this on PAYG VMs without BYOS conversion can cause double billing."

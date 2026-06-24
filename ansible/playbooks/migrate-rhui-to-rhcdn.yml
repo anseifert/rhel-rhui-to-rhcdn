@@ -1,0 +1,18 @@
+---
+- name: Migrate Azure RHEL VMs from RHUI to Red Hat CDN
+  hosts: rhel_azure_byos
+  gather_facts: true
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Confirm target hosts are intended for BYOS migration
+      ansible.builtin.pause:
+        prompt: |
+          This playbook will remove Azure RHUI and register hosts with RHSM.
+          Ensure VMs are converted to RHEL_BYOS in Azure first.
+          Press Enter to continue or Ctrl+C to abort.
+      run_once: true
+      when: confirm | default(true) | bool
+
+  roles:
+    - role: rhui_to_rhcdn

@@ -1,0 +1,84 @@
+{
+  "name": "RHUI to RHCDN Migration",
+  "description": "Runtime options for Azure RHEL BYOS migration from RHUI to Red Hat CDN.",
+  "spec": [
+    {
+      "type": "multiplechoice",
+      "question_name": "Repository profile",
+      "question_description": "Red Hat CDN repository set to enable after RHSM registration.",
+      "variable": "repo_profile",
+      "choices": [
+        "base",
+        "eus",
+        "sap-apps",
+        "sap-ha",
+        "sap-solutions",
+        "custom",
+        "auto"
+      ],
+      "default": "base",
+      "required": true
+    },
+    {
+      "type": "text",
+      "question_name": "Release lock",
+      "question_description": "Required when profile is eus or sap-solutions (example: 9.4 or 8.10). Leave blank otherwise.",
+      "variable": "release_lock",
+      "required": false
+    },
+    {
+      "type": "textarea",
+      "question_name": "Custom repository IDs",
+      "question_description": "YAML list used only when profile is custom. Example: [\"rhel-9-for-x86_64-baseos-rpms\", \"rhel-9-for-x86_64-appstream-rpms\"]",
+      "variable": "custom_repos",
+      "required": false,
+      "default": "[]"
+    },
+    {
+      "type": "multiplechoice",
+      "question_name": "Skip confirmation pause",
+      "question_description": "Set to false to require operator acknowledgement inside the playbook (not recommended for AAP scheduled jobs).",
+      "variable": "confirm",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "default": "false",
+      "required": true
+    },
+    {
+      "type": "multiplechoice",
+      "question_name": "Enable Red Hat Insights",
+      "variable": "enable_insights",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "default": "false",
+      "required": true
+    },
+    {
+      "type": "multiplechoice",
+      "question_name": "Clean existing RHSM state before register",
+      "variable": "clean_rhsm",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "default": "true",
+      "required": true
+    },
+    {
+      "type": "multiplechoice",
+      "question_name": "Skip RHUI removal",
+      "question_description": "Use when RHUI packages/repos were already removed in a prior maintenance window.",
+      "variable": "skip_rhui_removal",
+      "choices": [
+        "false",
+        "true"
+      ],
+      "default": "false",
+      "required": true
+    }
+  ]
+}

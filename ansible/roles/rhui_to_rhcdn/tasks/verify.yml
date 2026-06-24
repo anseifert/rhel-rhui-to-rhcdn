@@ -1,0 +1,80 @@
+---
+- name: Clean package manager cache
+  ansible.builtin.command: "{{ ansible_pkg_mgr }} clean all"
+  when: clean_package_cache
+  changed_when: true
+
+- name: Gather RHSM status
+  ansible.builtin.command: subscription-manager status
+  register: final_rhsm_status
+  changed_when: false
+
+- name: Show RHSM status
+  ansible.builtin.debug:
+    var: final_rhsm_status.stdout_lines
+
+- name: Gather enabled RHSM repositories
+  ansible.builtin.command: subscription-manager repos --list-enabled
+  register: final_enabled_repos
+  changed_when: false
+
+- name: Show enabled RHSM repositories
+  ansible.builtin.debug:
+    var: final_enabled_repos.stdout_lines
+
+- name: Verify package manager can read enabled repositories
+  when: run_dnf_check
+  block:
+    - name: List enabled repositories
+      ansible.builtin.command: "{{ ansible_pkg_mgr }} repolist enabled"
+      register: repolist
+      changed_when: false
+
+    - name: Show enabled repository summary
+      ansible.builtin.debug:
+        var: repolist.stdout_lines
+
+    - name: Refresh package manager metadata
+      ansible.builtin.command: "{{ ansible_pkg_mgr }} makecache"
+      changed_when: true
+
+- name: Check for remaining RHUI packages
+  ansible.builtin.shell: |
+    set -o pipefail
+    rpm -qa 'rhui-azure-rhel*' 'rhui-microsoft-azure-rhel*' 'rhui-client-config-azure*'
+  args:
+    executable: /bin/bash
+  register: remaining_rhui_packages
+  changed_when: false
+  failed_when: false
+
+- name: Warn when RHUI packages remain installed
+  ansible.builtin.debug:
+    msg: "WARNING: RHUI packages still installed: {{ remaining_rhui_packages.stdout_lines }}"
+  when: remaining_rhui_packages.stdout_lines | length > 0
+
+- name: Warn when RHUI repo file is still active
+  ansible.builtin.stat:
+    path: /etc/yum.repos.d/rh-cloud.repo
+  register: rh_cloud_repo
+
+- name: Display RHUI repo warning
+  ansible.builtin.debug:
+    msg: "WARNING: /etc/yum.repos.d/rh-cloud.repo is still present."
+  when: rh_cloud_repo.stat.exists
+
+- name: Write migration log entry
+  ansible.builtin.lineinfile:
+    path: "{{ log_file }}"
+    create: true
+    mode: "0644"
+    line: "{{ ansible_date_time.iso8601 }} {{ inventory_hostname }} RHUI to RHCDN migration completed (profile={{ repo_profile }})"
+  changed_when: true
+
+- name: Display post-migration guidance
+  ansible.builtin.debug:
+    msg:
+      - "Migration complete on {{ inventory_hostname }}."
+      - "Confirm Azure license type is RHEL_BYOS for this VM."
+      - "Apply updates with: {{ ansible_pkg_mgr }} -y update"
+      - "Validate entitlement usage in Red Hat Subscription Management."

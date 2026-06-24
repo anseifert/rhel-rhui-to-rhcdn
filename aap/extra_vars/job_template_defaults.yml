@@ -1,0 +1,16 @@
+---
+# Non-secret defaults applied to all RHUI migration job templates.
+# Sensitive values belong in AAP Credentials or encrypted project content.
+
+confirm: false
+registration_method: activation_key
+org_id: "12345678"
+repo_profile: base
+disable_other_repos: true
+clean_rhsm: true
+clean_package_cache: true
+run_dnf_check: true
+enable_insights: false
+skip_rhui_removal: false
+
+# activation_key is injected via AAP credential or vault vars.

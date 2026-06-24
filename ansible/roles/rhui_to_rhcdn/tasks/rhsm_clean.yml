@@ -1,0 +1,16 @@
+---
+- name: Check current RHSM identity
+  ansible.builtin.command: subscription-manager identity
+  register: rhsm_identity
+  changed_when: false
+  failed_when: false
+
+- name: Unregister existing RHSM identity
+  community.general.redhat_subscription:
+    state: absent
+  when: rhsm_identity.rc == 0
+
+- name: Clean RHSM local state
+  ansible.builtin.command: subscription-manager clean
+  changed_when: true
+  failed_when: false

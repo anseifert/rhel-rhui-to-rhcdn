@@ -1,0 +1,9 @@
+[controller]
+localhost ansible_connection=local
+
+[controller:vars]
+# Set these before running aap/playbooks/configure-controller.yml
+# controller_host=https://aap.example.com
+# controller_username=admin
+# controller_password=REPLACE
+# controller_validate_certs=true

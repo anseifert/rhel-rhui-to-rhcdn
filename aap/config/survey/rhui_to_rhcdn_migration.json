@@ -1,0 +1,68 @@
+{
+  "name": "RHUI to RHCDN Migration",
+  "description": "Runtime options for Azure RHEL BYOS migration from RHUI to Red Hat CDN.",
+  "spec": [
+    {
+      "type": "multiplechoice",
+      "question_name": "Repository profile",
+      "question_description": "Red Hat CDN repository profile to enable after RHSM registration.",
+      "variable": "repo_profile",
+      "required": true,
+      "default": "base",
+      "choices": [
+        "base",
+        "eus",
+        "sap-apps",
+        "sap-ha",
+        "sap-solutions",
+        "custom",
+        "auto"
+      ]
+    },
+    {
+      "type": "text",
+      "question_name": "Release lock",
+      "question_description": "Required when profile is eus or sap-solutions. Example: 9.4 or 8.10.",
+      "variable": "release_lock",
+      "required": false,
+      "default": ""
+    },
+    {
+      "type": "multiplechoice",
+      "question_name": "Registration method",
+      "question_description": "How target hosts register with Red Hat Subscription Manager.",
+      "variable": "registration_method",
+      "required": true,
+      "default": "activation_key",
+      "choices": [
+        "activation_key",
+        "username_password",
+        "rhc"
+      ]
+    },
+    {
+      "type": "boolean",
+      "question_name": "Enable Red Hat Insights",
+      "question_description": "Install insights-client and register after migration.",
+      "variable": "enable_insights",
+      "required": false,
+      "default": "false"
+    },
+    {
+      "type": "boolean",
+      "question_name": "Skip RHUI removal",
+      "question_description": "Use only when RHUI packages and repos were already removed manually.",
+      "variable": "skip_rhui_removal",
+      "required": false,
+      "default": "false"
+    },
+    {
+      "type": "boolean",
+      "question_name": "Clean existing RHSM state",
+      "question_description": "Unregister and clean subscription-manager before registering again.",
+      "variable": "clean_rhsm",
+      "required": false,
+      "default": "true"
+    }
+  ]
+}

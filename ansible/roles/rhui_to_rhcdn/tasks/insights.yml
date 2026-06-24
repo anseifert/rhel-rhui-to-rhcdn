@@ -1,0 +1,9 @@
+---
+- name: Install insights-client
+  ansible.builtin.package:
+    name: insights-client
+    state: present
+
+- name: Register with Red Hat Insights
+  ansible.builtin.command: insights-client --register
+  changed_when: true

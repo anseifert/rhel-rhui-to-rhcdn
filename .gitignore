@@ -1,0 +1,6 @@
+.env
+ansible/group_vars/all/vault.yml
+ansible/inventory/hosts
+ansible/collections/
+ansible/.ansible-tmp/
+aap/inventory/controller

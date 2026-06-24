@@ -1,0 +1,18 @@
+# Copy to inventory/hosts and customize.
+#
+# Example static inventory:
+#
+# [rhel_azure_byos]
+# app01.example.com
+# app02.example.com ansible_host=10.0.1.12
+#
+# [rhel_azure_byos:vars]
+# ansible_user=azureuser
+# ansible_ssh_private_key_file=~/.ssh/azure_rhel.pem
+
+[rhel_azure_byos]
+# Replace with your Azure RHEL VM hostnames or IP addresses
+# vm1.internal.cloudapp.net
+
+[rhel_azure_byos:vars]
+ansible_user=azureuser

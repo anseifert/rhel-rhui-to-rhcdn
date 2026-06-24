@@ -1,0 +1,44 @@
+---
+- name: Find RHUI repository files
+  ansible.builtin.find:
+    paths: /etc/yum.repos.d
+    patterns:
+      - rh-cloud.repo
+      - "*rhui*"
+    excludes:
+      - "*{{ rhui_repo_disabled_suffix }}"
+    file_type: file
+  register: rhui_repo_files
+
+- name: Disable RHUI repository files
+  ansible.builtin.command:
+    cmd: "mv {{ item.path }} {{ item.path }}{{ rhui_repo_disabled_suffix }}"
+  loop: "{{ rhui_repo_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: rhui_repo_files.matched > 0
+  changed_when: true
+
+- name: Query installed Azure RHUI packages
+  ansible.builtin.shell: |
+    set -o pipefail
+    rpm -qa 'rhui-azure-rhel*' 'rhui-microsoft-azure-rhel*' 'rhui-client-config-azure*' | sort -u
+  args:
+    executable: /bin/bash
+  register: rhui_packages
+  changed_when: false
+
+- name: Remove Azure RHUI packages
+  ansible.builtin.command: >-
+    {{ ansible_pkg_mgr }} --disablerepo='*' -y remove
+    {{ rhui_packages.stdout_lines | join(' ') }}
+  when: rhui_packages.stdout_lines | length > 0
+  changed_when: true
+
+- name: Remove RHUI releasever pin files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/yum/vars/releasever
+    - /etc/dnf/vars/releasever

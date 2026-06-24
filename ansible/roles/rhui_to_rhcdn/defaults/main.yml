@@ -1,0 +1,23 @@
+---
+skip_rhui_removal: false
+clean_rhsm: true
+clean_package_cache: true
+registration_method: activation_key
+
+org_id: ""
+activation_key: ""
+username: ""
+password: ""
+subscription_pool: ""
+
+release_lock: ""
+repo_profile: base
+custom_repos: []
+disable_other_repos: true
+
+enable_insights: false
+run_dnf_check: true
+confirm: true
+
+rhui_repo_disabled_suffix: .disabled-by-rhcdn-migration
+log_file: /var/log/rhui-to-rhcdn-migration.log

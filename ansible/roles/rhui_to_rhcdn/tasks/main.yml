@@ -1,0 +1,42 @@
+---
+- name: Validate migration prerequisites
+  ansible.builtin.import_tasks: validate.yml
+  tags:
+    - always
+    - validate
+
+- name: Remove Azure RHUI configuration
+  ansible.builtin.import_tasks: remove_rhui.yml
+  when: not skip_rhui_removal
+  tags:
+    - rhui
+    - rhui_removal
+
+- name: Clean existing RHSM state
+  ansible.builtin.import_tasks: rhsm_clean.yml
+  when: clean_rhsm
+  tags:
+    - rhsm
+    - rhsm_clean
+
+- name: Register and attach Red Hat subscriptions
+  ansible.builtin.import_tasks: rhsm_register.yml
+  tags:
+    - rhsm
+    - rhsm_register
+
+- name: Enable Red Hat CDN repositories
+  ansible.builtin.import_tasks: rhsm_repos.yml
+  tags:
+    - repos
+
+- name: Register with Red Hat Insights
+  ansible.builtin.import_tasks: insights.yml
+  when: enable_insights
+  tags:
+    - insights
+
+- name: Verify migration results
+  ansible.builtin.import_tasks: verify.yml
+  tags:
+    - verify

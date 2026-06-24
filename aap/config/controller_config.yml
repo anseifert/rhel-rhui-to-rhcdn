@@ -1,0 +1,215 @@
+---
+# Customize names, SCM URL, credentials, and execution environment for your AAP instance.
+# Apply with: ansible-playbook aap/playbooks/configure-controller.yml
+
+aap_organization: RHEL Azure Migration
+
+controller_organizations:
+  - name: "{{ aap_organization }}"
+    description: Azure RHEL BYOS migration automation
+    state: present
+
+controller_execution_environments:
+  - name: ee-rhel-rhui-to-rhcdn
+    description: Execution environment for RHUI to RHCDN migration playbooks
+    organization: "{{ aap_organization }}"
+    image: quay.io/ansible/ansible-runner:latest
+    pull: missing
+    state: present
+
+controller_projects:
+  - name: rhel-rhui-to-rhcdn
+    description: Azure RHUI to Red Hat CDN migration content
+    organization: "{{ aap_organization }}"
+    scm_type: git
+    scm_url: https://github.com/example-org/rhel-rhui-to-rhcdn.git
+    scm_branch: main
+    scm_clean: true
+    scm_delete_on_update: true
+    scm_update_on_launch: true
+    allow_override: false
+    default_environment: ee-rhel-rhui-to-rhcdn
+    state: present
+
+controller_inventories:
+  - name: azure-rhel-byos
+    description: Azure RHEL VMs converted to BYOS awaiting RHCDN registration
+    organization: "{{ aap_organization }}"
+    state: present
+
+controller_inventory_sources:
+  - name: azure-rhel-byos-dynamic
+    description: Optional Azure dynamic inventory source
+    organization: "{{ aap_organization }}"
+    inventory: azure-rhel-byos
+    source: scm
+    source_project: rhel-rhui-to-rhcdn
+    source_path: ansible/inventory/hosts.example
+    overwrite: true
+    update_on_launch: true
+    state: absent
+
+controller_credential_types:
+  - name: RHUI Migration Extra Vars
+    description: Inject RHSM activation key and related migration secrets as extra vars
+    kind: cloud
+    inputs:
+      fields:
+        - id: activation_key
+          type: string
+          label: RHSM activation key
+          secret: true
+        - id: password
+          type: string
+          label: RHSM password
+          secret: true
+      required:
+        - activation_key
+    injectors:
+      extra_vars:
+        activation_key: "{{ activation_key }}"
+        password: "{{ password | default('') }}"
+    state: present
+
+controller_credentials:
+  - name: azure-rhel-ssh
+    description: SSH credential for Azure RHEL VMs
+    organization: "{{ aap_organization }}"
+    credential_type: Machine
+    inputs:
+      username: azureuser
+      ssh_key_data: |
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        REPLACE_WITH_CUSTOMER_PRIVATE_KEY_OR_CREATE_IN_AAP_UI
+        -----END OPENSSH PRIVATE KEY-----
+    state: present
+
+  - name: rhui-migration-rhsm-secrets
+    description: RHSM activation key and optional password for migration jobs
+    organization: "{{ aap_organization }}"
+    credential_type: RHUI Migration Extra Vars
+    inputs:
+      activation_key: REPLACE_WITH_ACTIVATION_KEY
+    state: present
+
+  - name: rhui-migration-vault
+    description: Ansible Vault password for encrypted group_vars in the project
+    organization: "{{ aap_organization }}"
+    credential_type: Vault
+    inputs:
+      vault_password: REPLACE_WITH_VAULT_PASSWORD
+    state: present
+
+controller_templates:
+  - name: RHUI to RHCDN - Full Migration
+    description: Remove Azure RHUI, register with RHSM, and enable Red Hat CDN repositories on BYOS RHEL VMs.
+    organization: "{{ aap_organization }}"
+    project: rhel-rhui-to-rhcdn
+    inventory: azure-rhel-byos
+    playbook: ansible/playbooks/migrate-rhui-to-rhcdn.yml
+    execution_environment: ee-rhel-rhui-to-rhcdn
+    credentials:
+      - azure-rhel-ssh
+      - rhui-migration-rhsm-secrets
+      - rhui-migration-vault
+    job_type: run
+    become_enabled: true
+    allow_simultaneous: false
+    ask_limit_on_launch: true
+    ask_tags_on_launch: true
+    ask_variables_on_launch: true
+    ask_credential_on_launch: false
+    survey_enabled: true
+    survey: "{{ rhui_migration_survey }}"
+    extra_vars: "{{ rhui_migration_defaults }}"
+    state: present
+
+  - name: RHUI to RHCDN - Remove RHUI Only
+    description: Stage 1 - disable RHUI repos and remove rhui-azure-rhel packages.
+    organization: "{{ aap_organization }}"
+    project: rhel-rhui-to-rhcdn
+    inventory: azure-rhel-byos
+    playbook: ansible/playbooks/migrate-rhui-to-rhcdn.yml
+    execution_environment: ee-rhel-rhui-to-rhcdn
+    credentials:
+      - azure-rhel-ssh
+    job_type: run
+    become_enabled: true
+    allow_simultaneous: false
+    ask_limit_on_launch: true
+    extra_vars:
+      confirm: false
+      skip_rhui_removal: false
+    job_tags: rhui,validate
+    state: present
+
+  - name: RHUI to RHCDN - Register RHSM Only
+    description: Stage 2 - register with RHSM and enable RHCDN repos when RHUI is already removed.
+    organization: "{{ aap_organization }}"
+    project: rhel-rhui-to-rhcdn
+    inventory: azure-rhel-byos
+    playbook: ansible/playbooks/migrate-rhui-to-rhcdn.yml
+    execution_environment: ee-rhel-rhui-to-rhcdn
+    credentials:
+      - azure-rhel-ssh
+      - rhui-migration-rhsm-secrets
+      - rhui-migration-vault
+    job_type: run
+    become_enabled: true
+    allow_simultaneous: false
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    survey_enabled: true
+    survey: "{{ rhui_migration_survey }}"
+    extra_vars:
+      confirm: false
+      skip_rhui_removal: true
+      clean_rhsm: true
+    job_tags: rhsm,rhsm_clean,rhsm_register,repos
+    state: present
+
+  - name: RHUI to RHCDN - Verify
+    description: Post-migration validation of RHSM status and enabled repositories.
+    organization: "{{ aap_organization }}"
+    project: rhel-rhui-to-rhcdn
+    inventory: azure-rhel-byos
+    playbook: ansible/playbooks/migrate-rhui-to-rhcdn.yml
+    execution_environment: ee-rhel-rhui-to-rhcdn
+    credentials:
+      - azure-rhel-ssh
+    job_type: run
+    become_enabled: true
+    allow_simultaneous: true
+    ask_limit_on_launch: true
+    extra_vars:
+      confirm: false
+      skip_rhui_removal: true
+      clean_rhsm: false
+    job_tags: validate,verify
+    state: present
+
+controller_workflow_job_templates:
+  - name: RHUI to RHCDN - Staged Migration Workflow
+    description: Optional staged rollout - remove RHUI, register RHSM, then verify.
+    organization: "{{ aap_organization }}"
+    inventory: azure-rhel-byos
+    allow_simultaneous: false
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    ask_survey_on_launch: true
+    survey_enabled: true
+    survey: "{{ rhui_migration_survey }}"
+    extra_vars:
+      confirm: false
+    workflow_nodes:
+      - identifier: remove_rhui
+        unified_job_template: RHUI to RHCDN - Remove RHUI Only
+        success_nodes:
+          - register_rhsm
+      - identifier: register_rhsm
+        unified_job_template: RHUI to RHCDN - Register RHSM Only
+        success_nodes:
+          - verify
+      - identifier: verify
+        unified_job_template: RHUI to RHCDN - Verify
+    state: present
